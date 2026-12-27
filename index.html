@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pullback Signals</title>
+<title>Wingman</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b0f14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Pullback">
+<meta name="apple-mobile-web-app-title" content="Wingman">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-180.png">
@@ -333,7 +333,7 @@ async function friendLeave() {
   gload().friend = null; gsave(); FB = null; fbErr = ""; render();
 }
 function friendShare() {
-  const f = gload().friend, text = `Join my Daily Dose market-call group. Open ${location.origin + location.pathname} then go to Play, Friends, and enter the code ${f.code}`;
+  const f = gload().friend, text = `Join my Wingman market-call group. Open ${location.origin + location.pathname} then go to Play, Friends, and enter the code ${f.code}`;
   if (navigator.share) navigator.share({ text }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => alert("Invite copied."));
 }
 function viewFriends() {

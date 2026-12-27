@@ -1,7 +1,7 @@
 {
-  "name": "Pullback Signals",
-  "short_name": "Pullback",
-  "description": "Stock pullback signals from a 200/50/20 SMA rule set. For fun, not advice.",
+  "name": "Wingman",
+  "short_name": "Wingman",
+  "description": "Daily market briefing, rule-based stock signals and a market-call game with friends. For fun, not advice.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
