@@ -221,7 +221,7 @@ function callCard() {
   const btn = (q, val, label, cur, cls) => `<button data-call="${q}" data-pick="${val}" aria-pressed="${!!cur && cur.pick === val}" class="${cls || ""}" ${open ? "" : "disabled"}>${label}</button>`;
   const st = callStats();
   return `<div class="streak"><div><b class="num">${st.cur}</b><span>current streak</span></div><div><b class="num">${st.best}</b><span>best streak</span></div>
-      <div><b class="num">${st.acc == null ? "–" : st.acc + "%"}</b><span>${st.n} call${st.n === 1 ? "" : "s"} scored</span></div></div>
+      <div><b class="num">${st.acc == null ? "–" : st.acc + "%"}</b><span>${st.n} call${st.n === 1 ? "" : "s"} scored</span></div></div>${rankLine(st.best)}
     <div class="call"><div class="q">Will the S&amp;P 500 close up or down on ${dayName(DATA.next_session)}?<small>Scored on SPY's close against the prior close.</small></div>
       <div class="pick">${btn("spy", "up", "Up", a)}${btn("spy", "down", "Down", a, "dn")}</div>
       ${sp ? `<div class="q">Will ${esc(sp.ticker)} trade above ${money(sp.trigger)}?<small>${esc(sp.name)}: today's top first-buy setup. Above the trigger means the rule's buy would fire.</small></div>
@@ -286,7 +286,7 @@ async function rpc(fn, args) {
   let r; try { r = await fetch(`${FRIENDS.url}/rest/v1/rpc/${fn}`, { method: "POST", headers: h, body: JSON.stringify(args) }); }
   catch (e) { throw new Error("The leaderboard could not be reached. Check your connection."); }
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((j && j.message) || "The leaderboard could not be reached.");
+  if (!r.ok) throw new Error(((j && j.message) || "The leaderboard could not be reached.").replace(/Nicknames/g, "Callsigns").replace(/nickname/g, "callsign").replace(/group/g, "squadron"));
   return j;
 }
 function pushPick(c) {
@@ -319,7 +319,7 @@ function boardRows() {
 }
 async function friendJoin(create) {
   const v = id => (document.querySelector(id)?.value || "").trim();
-  const nick = v("#fNick"); if (nick.length < 2) { fbErr = "Enter a nickname first."; return render(); }
+  const nick = v("#fNick"); if (nick.length < 2) { fbErr = "Enter a callsign first."; return render(); }
   try {
     const r = create ? await rpc("dd_create_group", { p_name: v("#fGroup"), p_nick: nick }) : await rpc("dd_join_group", { p_code: v("#fCode"), p_nick: nick });
     gload().friend = r; gsave(); fbErr = ""; FB = null;
@@ -328,43 +328,49 @@ async function friendJoin(create) {
   render();
 }
 async function friendLeave() {
-  const f = gload().friend; if (!f || !confirm("Leave this group? Your picks will be removed from its leaderboard.")) return;
+  const f = gload().friend; if (!f || !confirm("Leave this squadron? Your picks will be removed from its leaderboard.")) return;
   try { await rpc("dd_leave", { p_player: f.player, p_token: f.token }); } catch (e) {}
   gload().friend = null; gsave(); FB = null; fbErr = ""; render();
 }
 function friendShare() {
-  const f = gload().friend, text = `Join my Wingman market-call group. Open ${location.origin + location.pathname} then go to Play, Friends, and enter the code ${f.code}`;
+  const f = gload().friend, text = `Join my Wingman squadron for the daily market call. Open ${location.origin + location.pathname} then go to Play, Friends, and enter the code ${f.code}`;
   if (navigator.share) navigator.share({ text }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => alert("Invite copied."));
+}
+const tag = t => ` <span style="font-size:11px;font-weight:700;color:var(--green);border:1px solid rgba(61,220,132,.45);border-radius:999px;padding:1px 7px;white-space:nowrap">${t}</span>`;
+const RANKS = [[10, "Double Ace"], [5, "Ace"], [3, "Pilot"], [0, "Rookie"]];
+function rankLine(best) {
+  const i = RANKS.findIndex(r => best >= r[0]), next = RANKS[i - 1];
+  return `<p class="hint" style="margin:-2px 0 10px">Rank: <b style="color:var(--text)">${RANKS[i][1]}</b>${next ? ` · a ${next[0]}-call streak earns ${next[1]}` : " · the top rank"}</p>`;
 }
 function viewFriends() {
   const f = gload().friend, err = fbErr ? `<p class="note" style="color:var(--red)">${esc(fbErr)}</p>` : "";
   const inp = `width:100%;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;margin-bottom:8px`;
-  if (!f) return `<div class="call"><div class="q">Play the daily call against friends<small>Bragging rights only. No money, no prizes.</small></div>
-      <input id="fNick" style="${inp}" maxlength="16" placeholder="Your nickname" autocomplete="off">
-      <input id="fCode" style="${inp};text-transform:uppercase" maxlength="12" placeholder="Group code, like DOSE-7K2QM" autocomplete="off">
-      <button class="btn" id="fJoin">Join a group</button>
-      <p class="hint" style="margin:14px 0 8px">Or start a new group and invite friends with its code.</p>
-      <input id="fGroup" style="${inp}" maxlength="30" placeholder="Group name (optional)" autocomplete="off">
-      <button class="btn ghost" id="fCreate">Start a new group</button>${err}</div>
-    <p class="note">Your nickname and your picks are stored online so your group can see them. Nothing else from this phone is sent. Picks stay hidden from the group until the market opens.</p>`;
+  if (!f) return `<div class="call"><div class="q">Fly the daily call with your squadron<small>Play against friends. Bragging rights only: no money, no prizes.</small></div>
+      <input id="fNick" style="${inp}" maxlength="16" placeholder="Your callsign" autocomplete="off">
+      <input id="fCode" style="${inp};text-transform:uppercase" maxlength="12" placeholder="Squadron code from a friend" autocomplete="off">
+      <button class="btn" id="fJoin">Join a squadron</button>
+      <p class="hint" style="margin:14px 0 8px">Or start a new squadron and invite friends with its code.</p>
+      <input id="fGroup" style="${inp}" maxlength="30" placeholder="Squadron name (optional)" autocomplete="off">
+      <button class="btn ghost" id="fCreate">Start a new squadron</button>${err}</div>
+    <p class="note">Your callsign and your picks are stored online so your squadron can see them. Nothing else from this phone is sent. Picks stay hidden from the squadron until the market opens.</p>`;
   if (!FB) { loadBoard(); return `<div class="empty">Loading the leaderboard…</div>`; }
   const rows = boardRows(), open = callsOpen(), t = DATA.next_session, lbl = { up: "Up", down: "Down", yes: "Yes", no: "No" };
   const today = pl => ["spy", "setup"].map(q => { const k = FB.picks.find(x => x.player === pl.id && x.target === t && x.q === q); return !k ? "–" : k.pick ? lbl[k.pick] : "✓"; }).join(" · ");
-  return `<div class="call" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="q" style="margin:0">${esc(f.name || FB.group?.name || "Your group")}<small>Code <b class="num">${esc(f.code)}</b> · you are ${esc(f.nick)}</small></div></div>
+  return `<div class="call" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="q" style="margin:0">${esc(f.name || FB.group?.name || "Your squadron")}<small>Code <b class="num">${esc(f.code)}</b> · you are ${esc(f.nick)}</small></div></div>
       <button class="sell" id="fShare">Invite</button></div>${err}
-    <h2>Leaderboard</h2><div class="panel">${rows.map((r, i) => `<div class="row"><div><b>${i + 1}. ${esc(r.nick)}${r.id === f.player ? " (you)" : ""}</b>
+    <h2>Leaderboard</h2><div class="panel">${rows.map((r, i) => `<div class="row"><div><b>${i + 1}. ${esc(r.nick)}${r.id === f.player ? " (you)" : ""}</b>${i === 0 && r.wins > 0 ? tag("Flight Lead") : ""}${r.streak >= 5 ? tag("Ace") : ""}
       <div class="k num">${r.n ? r.acc + "% of " + r.n + " · streak " + r.streak + " · " + r.week + " this week" : "no scored calls yet"}</div></div>
       <span class="v num">${r.wins} pt${r.wins === 1 ? "" : "s"}</span></div>`).join("") || `<div class="empty">No players yet.</div>`}</div>
     <h2>Calls for ${dayName(t)}</h2><div class="panel">${rows.map(r => `<div class="row"><span>${esc(r.nick)}</span><span class="v">${today(r)}</span></div>`).join("")}</div>
     <p class="hint">${open ? "S&amp;P 500 call, then the setup call. A tick means that player has picked; picks are revealed at the 9:30 AM Eastern open." : "Picks are locked and shown. Points are added after the evening refresh."}</p>
-    <button class="btn ghost" id="fRefresh">Refresh</button><button class="btn danger" id="fLeave">Leave this group</button>
+    <button class="btn ghost" id="fRefresh">Refresh</button><button class="btn danger" id="fLeave">Leave this squadron</button>
     <p class="note">One point for each correct call. Bragging rights only. Not a recommendation to buy or sell any asset.</p>`;
 }
 let pseg = "call";
 function viewPlay() {
   if (pseg === "friends" && !friendsOn()) pseg = "call";
   return `<div class="seg" role="tablist"><button role="tab" data-pseg="call" aria-selected="${pseg === "call"}">Daily call</button><button role="tab" data-pseg="pf" aria-selected="${pseg === "pf"}">Paper portfolio</button>${friendsOn() ? `<button role="tab" data-pseg="friends" aria-selected="${pseg === "friends"}">Friends</button>` : ""}</div>
-    ${pseg === "call" ? callCard() + `<h2>Your calls</h2>` + callHistory() + `<p class="note">For fun. ${gload().friend ? "Your calls are shared with your group." : "Your calls are saved on this device only."} Not a recommendation to buy or sell any asset.</p>` : pseg === "pf" ? viewPortfolio() : viewFriends()}`;
+    ${pseg === "call" ? callCard() + `<h2>Your calls</h2>` + callHistory() + `<p class="note">For fun. ${gload().friend ? "Your calls are shared with your squadron." : "Your calls are saved on this device only."} Not a recommendation to buy or sell any asset.</p>` : pseg === "pf" ? viewPortfolio() : viewFriends()}`;
 }
 let mseg = "market";
 function viewMarketTab() {
