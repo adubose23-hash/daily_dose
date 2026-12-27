@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pullback Signals</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pullback">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-180.png">
+<style>
+:root{
+  --bg:#0b0f14; --card:#141a22; --card2:#1a222c; --line:#26303c; --text:#eef2f6; --dim:#8b98a8;
+  --green:#3ddc84; --amber:#ffb84d; --red:#ff6b6b; --blue:#5aa9ff; --violet:#b08cff;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;padding:calc(var(--safe-t) + 14px) 18px 10px;
+  background:linear-gradient(var(--bg) 78%,transparent)}
+header h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.4px}
+header .sub{color:var(--dim);font-size:13px;margin-top:2px}
+main{padding:0 14px calc(var(--safe-b) + 92px)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);color:var(--dim);
+  font-size:14px;font-weight:600;border:1px solid var(--line)}
+.seg button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.seg .n{opacity:.6;margin-left:5px;font-weight:500}
+.hint{color:var(--dim);font-size:13px;margin:0 4px 12px}
+.card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);
+  border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:9px}
+.card:active{background:var(--card2)}
+.tk{font-weight:700;font-size:17px;letter-spacing:.2px}
+.nm{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.mid{flex:1;min-width:0}
+.right{text-align:right}
+.px{font-weight:600;font-size:16px}
+.trg{font-size:12.5px;color:var(--dim);margin-top:1px}
+.trg b{color:var(--green);font-weight:600}
+.chips{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
+.chip{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--card2);color:var(--dim)}
+.chip.s20{color:var(--blue)} .chip.s50{color:var(--amber)} .chip.s200{color:var(--violet)}
+.chip.pos{color:var(--green)} .chip.neg{color:var(--red)}
+.spark{flex:none;width:64px;height:34px}
+.empty{color:var(--dim);text-align:center;padding:40px 20px}
+h2{font-size:13px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:20px 4px 8px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .k{color:var(--dim);font-size:14px}
+.row .v{font-weight:600;text-align:right}
+.rule b{display:block;font-size:14px;margin-bottom:2px}
+.rule span{color:var(--dim);font-size:14px}
+.rule{padding:12px 14px;border-top:1px solid var(--line)} .rule:first-child{border-top:0}
+.status{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px}
+.status.UPTREND{color:var(--green);background:rgba(61,220,132,.12)}
+.status.BELOW{color:var(--amber);background:rgba(255,184,77,.12)}
+.status.EXIT{color:var(--red);background:rgba(255,107,107,.14)}
+.note{color:var(--dim);font-size:12.5px;margin:14px 4px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;
+  padding:8px 10px calc(var(--safe-b) + 8px);background:rgba(11,15,20,.92);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--dim);font-size:11px;font-weight:600;padding:4px 0}
+nav button[aria-selected=true]{color:var(--green)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.news{display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:inherit;background:var(--card);
+  border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:9px}
+.news:active{background:var(--card2)}
+.news .t{font-size:15px;font-weight:600;line-height:1.3}
+.news .m{color:var(--dim);font-size:12.5px;margin-top:5px}
+.news .m b{color:var(--blue);font-weight:600}
+.news.video .m b{color:var(--red)}
+.news img{flex:none;width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;background:var(--card2)}
+.perf .row>span{flex:1;text-align:right;font-size:14px} .perf .row>span:first-child{flex:1.5;text-align:left}
+.perf i{display:block;font-style:normal;color:var(--dim);font-size:12px;font-weight:400}
+.perf .head span{color:var(--dim);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+#gate{position:fixed;inset:0;z-index:40;background:rgba(5,8,11,.86);display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(var(--safe-b) + 16px)}
+#gate[hidden]{display:none}
+#gate .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:520px}
+#gate h3{margin:0 0 8px;font-size:19px} #gate p{margin:0 0 10px;color:var(--dim);font-size:14.5px}
+#gate button{width:100%;margin-top:6px;padding:13px;border-radius:13px;background:var(--green);color:#06210f;font-weight:700;font-size:16px}
+.odds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:6px}
+.odds div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 8px;text-align:center}
+.odds b{display:block;font-size:20px} .odds span{color:var(--dim);font-size:11.5px;line-height:1.25;display:block;margin-top:2px}
+.lot{cursor:default}
+.warn{border:1px solid rgba(255,184,77,.4);background:rgba(255,184,77,.08);border-radius:14px;padding:11px 13px;font-size:13.5px;margin:10px 0 14px}
+nav button{min-width:0}
+.idx{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.idx div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+.idx .l{color:var(--dim);font-size:12.5px} .idx b{display:block;font-size:21px;margin:1px 0}
+.idx .s{font-size:12px;color:var(--dim)}
+.go{width:100%;text-align:left} .go .v{display:flex;align-items:center;gap:8px}
+.go .v::after{content:"›";color:var(--dim);font-weight:400;font-size:18px}
+.mini{display:block;text-decoration:none;color:inherit;padding:11px 14px;border-top:1px solid var(--line)} .mini:first-child{border-top:0}
+.mini .t{font-size:14.5px;font-weight:600;line-height:1.3} .mini .m{color:var(--dim);font-size:12px;margin-top:3px}
+nav button{font-size:10.5px}
+/* detail sheet */
+#sheet{position:fixed;inset:0;z-index:20;background:var(--bg);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);
+  overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-t) + 10px) 16px calc(var(--safe-b) + 30px)}
+#sheet.open{transform:none}
+.close{display:flex;align-items:center;gap:4px;color:var(--blue);font-size:16px;padding:8px 0}
+.dh{display:flex;justify-content:space-between;align-items:flex-end;margin:6px 2px 10px}
+.dh .tk{font-size:30px} .dh .px{font-size:26px}
+.action{border-radius:16px;padding:14px;margin:6px 0 14px;background:rgba(61,220,132,.1);border:1px solid rgba(61,220,132,.35)}
+.action.watch{background:var(--card);border-color:var(--line)}
+.action .t{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--green)}
+.action.watch .t{color:var(--dim)}
+.action .d{margin-top:4px;font-size:15px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 6px 6px}
+.chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:6px 8px 4px;font-size:12px;color:var(--dim)}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+@media (min-width:700px){main,header{max-width:560px;margin:0 auto}#sheet{max-width:560px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header><h1 id="title">Signals</h1><div class="sub" id="sub">Loading…</div></header>
+<main id="main"></main>
+<nav>
+  <button data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Today</button>
+  <button data-tab="signals"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/></svg>Signals</button>
+  <button data-tab="lottery"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Lottery</button>
+  <button data-tab="market"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Market</button>
+  <button data-tab="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/></svg>News</button>
+  <button data-tab="rules"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Rules</button>
+</nav>
+<div id="sheet" aria-hidden="true"></div>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT" hidden><div class="box">
+  <h3 id="gateT">Before you start</h3>
+  <p>This app is for information and entertainment only. Nothing in it is a recommendation to buy or sell any asset, and it is not financial advice.</p>
+  <p>Signals come from a fixed set of rules that does not know your situation. In backtests these rules did not beat buy-and-hold. Past results do not predict future results, and investing can lose money.</p>
+  <button id="gateOk">I understand</button></div></div>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = v => v == null ? "–" : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = v => v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+const PERF = [
+  ["S&amp;P 500 fund", "2000–2026", "8.4%", "−30%", "8.4%", "−55%"],
+  ["20 dividend blue chips", "2000–2026", "12.7%", "−29%", "14.4%", "−50%"],
+  ["Dow 30 as of 2007", "2007–2026", "10.2%", "−24%", "10.2%", "−50%"],
+  ["20 dividend blue chips", "last 2 years", "12.4%", "−12%", "18.5%", "−12%"],
+];
+const SEGS = [
+  ["first", "First buys", "Touched the 50 or 200 SMA with a rising 200 SMA. A buy only if price trades above the trigger next session."],
+  ["add", "Adds", "Pullback to the 20 or 50 SMA. Only for stocks you already hold, and only above the trigger."],
+  ["confirmed", "Confirmed", "Touched the day before and traded above that bar's high on the latest session."],
+  ["watch", "Watch", "Rising 200 SMA and within 1.5% of a first-buy level. No setup yet."],
+];
+function viewToday() {
+  const col = v => v > 0 ? "var(--green)" : v < 0 ? "var(--red)" : "inherit";
+  const n = k => DATA.stocks.filter(s => inSeg(s, k)).length;
+  const ch = DATA.changes, exits = DATA.original20.filter(s => s.exit_now).map(s => s.ticker);
+  const idx = (DATA.indexes || []).map(i => `<div><span class="l">${esc(i.label)}</span><b class="num" style="color:${col(i.chg)}">${pct(i.chg)}</b>
+      <span class="s">${pct(i.week)} 5 days · <span style="color:${col(i.vs200)}">${i.vs200 >= 0 ? "above" : "below"} 200 SMA</span></span></div>`).join("");
+  const row = (label, value, tabName, segName) => `<button class="row go" data-go="${tabName}" data-goseg="${segName || ""}"><span class="k">${label}</span><span class="v num">${value}</span></button>`;
+  const top = DATA.stocks.filter(s => s.kind === "first").sort((a, b) => (b.catalyst?.score ?? -9) - (a.catalyst?.score ?? -9) || b.vs200 - a.vs200).slice(0, 3);
+  const arts = NEWS ? NEWS.items.filter(x => x.type === "article").slice(0, 5) : [];
+  const seen = new Set(), vids = NEWS ? NEWS.items.filter(x => x.type === "video" && !seen.has(x.source) && seen.add(x.source)).slice(0, 4) : [];
+  const mini = x => `<a class="mini" href="${esc(okUrl(x.url))}" target="_blank" rel="noopener noreferrer"><div class="t">${esc(x.title)}</div><div class="m">${esc(x.source)} · ${ago(x.time)}</div></a>`;
+  const lot = k => LOT ? LOT.picks.filter(p => p.kind === k).length : 0;
+  return `${idx ? `<div class="idx">${idx}</div>` : ""}
+    <div style="margin-top:12px">${thrustBanner()}</div>
+    <h2>Your rules</h2><div class="panel">
+      ${row("First-buy setups", n("first"), "signals", "first")}
+      ${row("Add setups", n("add"), "signals", "add")}
+      ${row("Confirmed on the latest session", n("confirmed"), "signals", "confirmed")}
+      ${ch ? `<div class="row"><span class="k">Setups from ${esc(ch.prev_as_of)} that did not trigger</span><span class="v num">${ch.failed.length} of ${ch.setups_prev}</span></div>` : ""}
+      <div class="row"><span class="k">Exit signals, original 20</span><span class="v" style="color:${exits.length ? "var(--red)" : "inherit"}">${exits.length ? exits.map(esc).join(", ") : "None"}</span></div>
+      ${row("Idle cash (" + esc(DATA.cash_fund) + " selected)", esc((DATA.funds.find(f => f.fund === DATA.cash_fund) || {}).holding || "–"), "market", "")}
+    </div>
+    ${top.length ? `<h2>Top first-buy setups</h2>${top.map(card).join("")}` : ""}
+    ${LOT ? `<h2>Lottery</h2><div class="panel">
+      ${row("Small-cap big movers", lot("mover"), "lottery", "mover")}
+      ${row("Bounces", lot("bounce"), "lottery", "bounce")}
+      ${row("Penny movers", lot("penny"), "lottery", "penny")}</div>` : ""}
+    ${arts.length ? `<h2>Headlines</h2><div class="panel">${arts.map(mini).join("")}</div>` : ""}
+    ${vids.length ? `<h2>Latest videos</h2><div class="panel">${vids.map(mini).join("")}</div>` : ""}
+    <p class="note">Information only. Not a recommendation to buy or sell any asset. Prices are end of day as of ${esc(DATA.as_of)}${NEWS ? "; news updated " + ago(NEWS.generated) : ""}.</p>`;
+}
+let LOT = null, lseg = "mover";
+function thrustBanner() {
+  const t = DATA.thrust; if (!t) return "";
+  if (t.active) return `<div class="warn" style="border-color:rgba(61,220,132,.45);background:rgba(61,220,132,.09)"><b>Breadth thrust on the latest session.</b> Under the rules this adds one 20% unit to each stock you follow at the next open. Market breadth is ${t.breadth}%.</div>`;
+  if (t.no_exit_left > 0) return `<div class="warn" style="border-color:var(--line);background:var(--card)"><b>Breadth thrust ${t.days_ago} sessions ago</b> (${esc(t.last)}). The 200 SMA exit is switched off for ${t.no_exit_left} more sessions.</div>`;
+  return "";
+}
+function viewLottery() {
+  if (!LOT) return `<div class="empty">No scan yet. Run lottery_scan.py.</div>`;
+  const segs = [["mover", "Big movers", "Up 10% or more in a day on at least 3× normal volume."],
+                ["bounce", "Bounces", "Fell 25% or more in 10 days, then rose 5% or more on above-normal volume."],
+                ["penny", "Penny movers", "Priced $1 to $5 and up 10% or more in a day on at least 3× normal volume. All US-listed stocks."]];
+  const o = LOT.odds[lseg], base = o.base || LOT.odds.any, pen = lseg === "penny", sg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v), list = LOT.picks.filter(p => p.kind === lseg);
+  const sp = v => spark({ close: v });
+  return `<div class="seg" role="tablist">${segs.map(([k, l]) =>
+      `<button role="tab" data-lseg="${k}" aria-selected="${k === lseg}">${l}<span class="n">${LOT.picks.filter(p => p.kind === k).length}</span></button>`).join("")}</div>
+    <p class="hint">${segs.find(x => x[0] === lseg)[2]} ${pen ? "" : esc(LOT.universe) + ", "}${pen ? "Last" : "last"} ${LOT.lookback} sessions.</p>
+    <div class="odds">
+      <div><b class="num" style="color:var(--green)">${o.up20}%</b><span>touched +20% within 20 days</span></div>
+      <div><b class="num" style="color:var(--red)">${o.down20}%</b><span>touched −20% within 20 days</span></div>
+      <div><b class="num" ${o.median < 0 ? `style="color:var(--red)"` : ""}>${sg(o.median)}%</b><span>typical result after 20 days</span></div></div>
+    <p class="hint">After ${o.n.toLocaleString("en-US")} past signals, ${pen ? "2020" : "2015"}–2026. For any ${pen ? "$1 to $5 stock" : "small cap"} on any day: ${base.up20}% touched +20%, ${base.down20}% touched −20%, typical ${sg(base.median)}%.</p>
+    ${pen ? `<div class="warn" style="border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.09)"><b>Past penny movers usually lost money.</b> Two out of three were lower 20 days later, and the typical one was down 11%. Chasing a penny stock after a big day did worse than picking one at random.</div>`
+      : `<div class="warn"><b>These are lottery tickets.</b> In testing, no "making a move" signal picked winners reliably. They swing more in both directions than an ordinary stock, and the typical result was about the same.</div>`}
+    ${list.length ? list.map(p => `<div class="card lot">
+      <div class="mid"><div class="tk">${esc(p.ticker)}</div><div class="nm">${esc(p.name)}</div>
+        <div class="chips"><span class="chip pos">${pct(p.move)} day</span><span class="chip">${p.volx}× volume</span><span class="chip">${p.days_ago ? p.days_ago + "d ago" : "latest session"}</span>${p.kind === "bounce" ? `<span class="chip neg">${pct(p.prior10)} prior 10d</span>` : ""}</div></div>
+      ${sp(p.spark)}
+      <div class="right"><div class="px num">${money(p.close)}</div><div class="trg">${p.days_ago ? `<span class="num" style="color:${p.since >= 0 ? "var(--green)" : "var(--red)"}">${pct(p.since)}</span> since` : "signal day"}</div></div></div>`).join("")
+      : `<div class="empty">No ${lseg === "mover" ? "big movers" : lseg === "penny" ? "penny movers" : "bounces"} in the last ${LOT.lookback} sessions.</div>`}
+    <p class="note">Information only. Not a recommendation to buy or sell any asset. Small-cap stocks are volatile and can lose most of their value quickly. Past odds come from stocks that are still in the index today, which makes them look better than reality.</p>`;
+}
+let DATA = null, NEWS = null, tab = "today", seg = "first", nseg = "all";
+const ago = iso => { const m = Math.max(0, (Date.now() - new Date(iso)) / 6e4);
+  return m < 60 ? Math.round(m) + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
+const okUrl = u => /^https:\/\//.test(u || "") ? u : "#";
+function viewNews() {
+  if (!NEWS) return `<div class="empty">No news yet. Run fetch_news.py.</div>`;
+  const segs = [["all", "All"], ["video", "Videos"], ["article", "Headlines"]];
+  const list = NEWS.items.filter(x => nseg === "all" || x.type === nseg);
+  return `<div class="seg" role="tablist">${segs.map(([k, l]) =>
+    `<button role="tab" data-nseg="${k}" aria-selected="${k === nseg}">${l}<span class="n">${NEWS.items.filter(x => k === "all" || x.type === k).length}</span></button>`).join("")}</div>
+    ${list.length ? list.map(x => `<a class="news ${x.type}" href="${esc(okUrl(x.url))}" target="_blank" rel="noopener noreferrer">
+      ${x.type === "video" ? `<img src="${esc(okUrl(x.thumb))}" alt="" loading="lazy">` : ""}
+      <div><div class="t">${esc(x.title)}</div><div class="m"><b>${esc(x.source)}</b> · ${ago(x.time)}</div></div></a>`).join("")
+      : `<div class="empty">Nothing in the last week.</div>`}
+    <p class="note">Headlines and links only; stories open at the source. Third-party content, not endorsed or verified. Information only. Not a recommendation to buy or sell any asset. Updated ${ago(NEWS.generated)}.</p>`;
+}
+
+function spark(c) {
+  const v = c.close.slice(-40), lo = Math.min(...v), hi = Math.max(...v), w = 64, h = 34;
+  const pts = v.map((y, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - 3 - (y - lo) / (hi - lo || 1) * (h - 6)).toFixed(1)}`).join(" ");
+  const up = v[v.length - 1] >= v[0];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="${up ? "var(--green)" : "var(--red)"}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+const inSeg = (s, k) => k === "confirmed" ? s.kind.startsWith("confirmed") : s.kind === k;
+
+function card(s) {
+  const chips = s.touched.map(m => `<span class="chip s${m}">${m} SMA</span>`).join("")
+    + (s.kind === "confirmed_first" ? `<span class="chip pos">first buy</span>` : s.kind === "confirmed_add" ? `<span class="chip">add</span>` : "")
+    + (s.vs200 < 0 ? `<span class="chip neg">now below 200</span>` : "")
+    + (s.catalyst ? `<span class="chip ${s.catalyst.score > 0 ? "pos" : s.catalyst.score < 0 ? "neg" : ""}">catalyst ${s.catalyst.score > 0 ? "+" : ""}${s.catalyst.score}</span>` : "")
+    + (s.catalyst?.earnings_soon ? `<span class="chip neg">earnings soon</span>` : "");
+  const line = s.trigger != null ? `Buy above <b class="num">${money(s.trigger)}</b>`
+    : s.entry != null ? `Entry <b class="num">${money(s.entry)}</b>` : `${pct(s.vs50)} vs 50 SMA`;
+  return `<button class="card" data-t="${esc(s.ticker)}">
+    <div class="mid"><div class="tk">${esc(s.ticker)}</div><div class="nm">${esc(s.name)}</div><div class="chips">${chips}</div></div>
+    ${spark(s.chart)}
+    <div class="right"><div class="px num">${money(s.close)}</div><div class="trg">${line}</div></div></button>`;
+}
+
+function viewSignals() {
+  const counts = Object.fromEntries(SEGS.map(([k]) => [k, DATA.stocks.filter(s => inSeg(s, k)).length]));
+  const list = DATA.stocks.filter(s => inSeg(s, seg)).sort((a, b) => (b.catalyst?.score ?? -9) - (a.catalyst?.score ?? -9) || b.vs200 - a.vs200);
+  const hint = SEGS.find(x => x[0] === seg)[2];
+  return `<div class="seg" role="tablist">${SEGS.map(([k, label]) =>
+    `<button role="tab" data-seg="${k}" aria-selected="${k === seg}">${label}<span class="n">${counts[k]}</span></button>`).join("")}</div>
+    ${thrustBanner()}<p class="hint">${hint}</p>
+    ${list.length ? list.map(card).join("") : `<div class="empty">Nothing here on the latest scan.</div>`}
+    <p class="note">Information only. Not a recommendation to buy or sell any asset. Signals are the mechanical output of a rule set on end-of-day prices.</p>`;
+}
+
+function viewMarket() {
+  const funds = DATA.funds.map(f => `<div class="row"><div><b>${f.fund}</b>${f.fund === DATA.cash_fund ? ` <span class="chip pos">selected</span>` : ""}
+      <div class="k">${pct(f.vs200)} vs its 200 SMA</div></div><div class="v">Cash in ${esc(f.holding)}</div></div>`).join("");
+  const o = DATA.original20.map(s => `<div class="row"><div><b>${esc(s.ticker)}</b><div class="k num">${money(s.close)} · ${pct(s.vs200)} vs 200</div></div>
+      <span class="status ${s.status.split(" ")[0]}">${s.status}</span></div>`).join("");
+  return `<h2>Scan</h2><div class="panel">
+      <div class="row"><span class="k">Universe</span><span class="v">${esc(DATA.universe)}</span></div>
+      <div class="row"><span class="k">Stocks scanned</span><span class="v num">${DATA.scanned}</span></div>
+      <div class="row"><span class="k">Above their 200 SMA</span><span class="v num">${DATA.above200} (${Math.round(DATA.above200 / DATA.scanned * 100)}%)</span></div></div>
+    ${DATA.thrust ? `<h2>Market breadth</h2><div class="panel">
+      <div class="row"><span class="k">10-day share of stocks rising</span><span class="v num">${DATA.thrust.breadth}%</span></div>
+      <div class="row"><span class="k">Last breadth thrust</span><span class="v num">${esc(DATA.thrust.last)}${DATA.thrust.active ? ` <span class="chip pos">latest session</span>` : ""}</span></div></div>` : ""}
+    <h2>Idle cash</h2><div class="panel">${funds}</div>
+    <h2>Original 20</h2><div class="panel">${o}</div><p class="note">Information only. Not a recommendation to buy or sell any asset.</p>`;
+}
+
+function viewRules() {
+  return `<h2>The rules</h2><div class="panel">${DATA.rules.map(([a, b]) => `<div class="rule"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("")}</div>
+    <h2>Historical performance</h2>
+    <p class="hint">Backtest of these rules against simply buying and holding the same stocks. Growth per year, with the worst peak-to-trough drop beneath.</p>
+    <div class="panel perf"><div class="row head"><span>Test</span><span>These rules</span><span>Buy &amp; hold</span></div>
+      ${PERF.map(([n, d, a, b, c, e]) => `<div class="row"><span><b>${n}</b><i>${d}</i></span><span class="num"><b>${a}</b><i>${b}</i></span><span class="num"><b>${c}</b><i>${e}</i></span></div>`).join("")}</div>
+    <div class="panel" style="margin-top:9px">
+      <div class="rule"><b>Return</b><span>The rules matched buy-and-hold in two tests and earned less in the other two. They were in stocks about two thirds of the time.</span></div>
+      <div class="rule"><b>Thrust buy</b><span>Added after testing. It rests on 34 signals in 26 years, so its benefit is less certain than the table suggests.</span></div>
+      <div class="rule"><b>Smaller drops</b><span>The worst drop was roughly half as deep in the long tests, mostly from stepping aside in 2000–02 and 2008. They did not help in the fast 2020 crash.</span></div>
+      <div class="rule"><b>How it was tested</b><span>Daily prices with dividends reinvested, 20% buys, idle cash in SPY while SPY is above its own 200 SMA, otherwise T-bills. No trading costs or taxes.</span></div>
+      <div class="rule"><b>Why real results would differ</b><span>These are hypothetical results, not real trades. The stock lists were chosen with hindsight and leave out companies that failed, which flatters both columns. The catalyst score was never backtested.</span></div></div>
+    <h2>Disclaimer</h2><div class="panel">
+      <div class="rule"><span>This app is for information and entertainment only. Nothing in it is a recommendation, solicitation or offer to buy or sell any stock, fund or other asset, and it is not financial, investment, tax or legal advice.</span></div>
+      <div class="rule"><span>Signals are produced automatically by a fixed set of rules. They do not consider your finances, goals or tolerance for risk.</span></div>
+      <div class="rule"><span>Past and backtested performance does not predict future results. Investing involves risk, including the loss of everything invested.</span></div>
+      <div class="rule"><span>Prices and other data come from third parties, may be delayed or wrong, and are not guaranteed. News and videos are third-party content and are not endorsed.</span></div>
+      <div class="rule"><span>Make your own decisions and consider speaking with a licensed financial adviser before investing.</span></div></div>
+    <p class="note">Data generated ${esc(DATA.generated.replace("T", " "))}.</p>`;
+}
+
+function chart(s) {
+  const c = s.chart, n = c.close.length, W = 360, H = 210, pl = 6, pr = 46, pt = 8, pb = 18;
+  const all = [...c.low, ...c.high, ...c.s20, ...c.s50, ...c.s200, s.trigger].filter(v => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .05; lo -= pad; hi += pad;
+  const x = i => pl + i / (n - 1) * (W - pl - pr), y = v => pt + (hi - v) / (hi - lo) * (H - pt - pb);
+  const path = a => a.map((v, i) => v == null ? "" : `${i && a[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const grid = [0, 1, 2, 3].map(k => { const v = lo + (hi - lo) * (k + .5) / 4;
+    return `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width=".6"/><text x="${W - pr + 5}" y="${y(v) + 3.5}" fill="var(--dim)" font-size="10">${v.toFixed(v < 100 ? 2 : 0)}</text>`; }).join("");
+  const trig = s.trigger != null ? `<line x1="${pl}" x2="${W - pr}" y1="${y(s.trigger)}" y2="${y(s.trigger)}" stroke="var(--green)" stroke-width="1" stroke-dasharray="4 3"/>` : "";
+  const months = c.dates.map((d, i) => [d.slice(0, 7), i]).filter((m, i, a) => !i || a[i - 1][0] !== m[0]).slice(1)
+    .map(([m, i]) => `<text x="${x(i)}" y="${H - 4}" fill="var(--dim)" font-size="10" text-anchor="middle">${new Date(m + "-15").toLocaleString("en-US", { month: "short" })}</text>`).join("");
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Price chart with 20, 50 and 200 day averages">${grid}
+    <path d="${path(c.s200)}" fill="none" stroke="var(--violet)" stroke-width="1.4"/>
+    <path d="${path(c.s50)}" fill="none" stroke="var(--amber)" stroke-width="1.3"/>
+    <path d="${path(c.s20)}" fill="none" stroke="var(--blue)" stroke-width="1.2"/>
+    <path d="${path(c.close)}" fill="none" stroke="var(--text)" stroke-width="1.7" stroke-linejoin="round"/>${trig}
+    <circle cx="${x(n - 1)}" cy="${y(c.close[n - 1])}" r="3" fill="var(--text)"/>${months}</svg>
+    <div class="legend"><span><i style="background:var(--text)"></i>Close</span><span><i style="background:var(--blue)"></i>20</span><span><i style="background:var(--amber)"></i>50</span><span><i style="background:var(--violet)"></i>200</span>${s.trigger != null ? `<span><i style="background:var(--green)"></i>Trigger</span>` : ""}</div></div>`;
+}
+
+function openSheet(t) {
+  const s = DATA.stocks.find(x => x.ticker === t); if (!s) return;
+  const touch = s.touched.map(m => m + " SMA").join(" and ");
+  const act = {
+    first: ["First-buy setup", `Touched the ${touch}. Becomes a buy next session only if it trades above <b class="num">${money(s.trigger)}</b>.`],
+    add: ["Add setup", `Touched the ${touch}. If you already hold it, add only above <b class="num">${money(s.trigger)}</b>.`],
+    confirmed_first: ["First buy confirmed", `Touched the ${touch}, then traded above that bar's high. Rule entry about <b class="num">${money(s.entry)}</b>.`],
+    confirmed_add: ["Add confirmed", `Touched the ${touch}, then traded above that bar's high. Rule entry about <b class="num">${money(s.entry)}</b>.`],
+    watch: ["Watching", "Close to a first-buy level with a rising 200 SMA. No setup yet."],
+  }[s.kind];
+  const c = s.catalyst;
+  const cat = c ? `<h2>Catalysts (information only)</h2><div class="panel">
+      <div class="row"><span class="k">Score</span><span class="v num" style="color:${c.score > 0 ? "var(--green)" : c.score < 0 ? "var(--red)" : "inherit"}">${c.score > 0 ? "+" : ""}${c.score}</span></div>
+      <div class="row"><span class="k">What moved</span><span class="v" style="font-weight:500;font-size:14px">${esc(c.notes)}</span></div>
+      <div class="row"><span class="k">Next-year EPS estimate, 30 days</span><span class="v num">${pct(c.eps_30d)}</span></div>
+      <div class="row"><span class="k">Next-year revenue growth forecast</span><span class="v num">${pct(c.rev_growth)}</span></div>
+      <div class="row"><span class="k">Insiders buying / selling, 90 days</span><span class="v num">${c.insiders_buying} / ${c.insiders_selling}</span></div>
+      <div class="row"><span class="k">Median analyst target</span><span class="v num">${pct(c.target_upside)}</span></div>
+      ${c.earnings_date ? `<div class="row"><span class="k">Next earnings</span><span class="v num">${esc(c.earnings_date)}</span></div>` : ""}</div>` : "";
+  $("#sheet").innerHTML = `<button class="close" id="closeSheet">‹ Back</button>
+    <div class="dh"><div><div class="tk">${esc(s.ticker)}</div><div class="nm" style="max-width:60vw">${esc(s.name)} · ${esc(s.sector)}</div></div><div class="px num">${money(s.close)}</div></div>
+    <div class="action ${s.kind === "watch" ? "watch" : ""}"><div class="t">${act[0]}</div><div class="d">${act[1]}</div></div>
+    ${chart(s)}
+    <h2>Trend</h2><div class="panel">
+      <div class="row"><span class="k">vs 20 SMA</span><span class="v num">${pct(s.vs20)}</span></div>
+      <div class="row"><span class="k">vs 50 SMA</span><span class="v num">${pct(s.vs50)}</span></div>
+      <div class="row"><span class="k">vs 200 SMA</span><span class="v num">${pct(s.vs200)}</span></div>
+      <div class="row"><span class="k">200 SMA direction</span><span class="v">${s.rising200 ? "Rising" : "Flat or falling"}</span></div>
+      <div class="row"><span class="k">Dividend yield</span><span class="v num">${s.div_yield.toFixed(1)}%</span></div></div>
+    ${cat}<p class="note">Information only. Not a recommendation to buy or sell any asset.</p>`;
+  $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false"); $("#sheet").scrollTop = 0;
+}
+function closeSheet() { $("#sheet").classList.remove("open"); $("#sheet").setAttribute("aria-hidden", "true"); }
+
+function render() {
+  if (!DATA) return;
+  $("#title").textContent = { today: "Today", signals: "Signals", lottery: "Lottery picks", market: "Market", news: "News", rules: "Rules" }[tab];
+  const d = new Date(DATA.as_of + "T12:00:00");
+  $("#sub").textContent = "Close of " + d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  if (tab === "news") $("#sub").textContent = NEWS ? "Updated " + ago(NEWS.generated) : "Headlines and videos";
+  $("#main").innerHTML = { today: viewToday, signals: viewSignals, lottery: viewLottery, market: viewMarket, news: viewNews, rules: viewRules }[tab]();
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+}
+document.addEventListener("click", e => {
+  const nav = e.target.closest("nav button"), sg = e.target.closest("[data-seg]"), cd = e.target.closest(".card");
+  if (nav) { tab = nav.dataset.tab; closeSheet(); render(); window.scrollTo(0, 0); }
+  else if (e.target.closest("[data-go]")) { const g = e.target.closest("[data-go]"); tab = g.dataset.go;
+    if (tab === "signals" && g.dataset.goseg) seg = g.dataset.goseg; if (tab === "lottery" && g.dataset.goseg) lseg = g.dataset.goseg;
+    render(); window.scrollTo(0, 0); }
+  else if (sg) { seg = sg.dataset.seg; render(); }
+  else if (e.target.closest("[data-lseg]")) { lseg = e.target.closest("[data-lseg]").dataset.lseg; render(); }
+  else if (e.target.closest("[data-nseg]")) { nseg = e.target.closest("[data-nseg]").dataset.nseg; render(); }
+  else if (cd && cd.dataset.t) openSheet(cd.dataset.t);
+  else if (e.target.closest("#closeSheet")) closeSheet();
+});
+let seen = false; try { seen = localStorage.getItem("ack1") === "1"; } catch (e) {}
+if (!seen) $("#gate").hidden = false;
+$("#gateOk").addEventListener("click", () => { $("#gate").hidden = true; try { localStorage.setItem("ack1", "1"); } catch (e) {} });
+fetch("data/signals.json", { cache: "no-cache" }).then(r => r.json()).then(j => { DATA = j; render(); })
+  .catch(() => { $("#sub").textContent = "Could not load signals"; $("#main").innerHTML = `<div class="empty">No data. Run export_app_data.py.</div>`; });
+fetch("data/lottery.json", { cache: "no-cache" }).then(r => r.json()).then(j => { LOT = j; render(); }).catch(() => {});
+fetch("data/news.json", { cache: "no-cache" }).then(r => r.json()).then(j => { NEWS = j; render(); }).catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
