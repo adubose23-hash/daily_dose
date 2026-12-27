@@ -277,7 +277,7 @@ function viewPortfolio() {
     <p class="note">A game with pretend money. Buys and sells fill at the latest closing price, which a real order could not get, and there are no costs or dividends. Saved on this device only.</p>`;
 }
 /* friends leaderboard: needs the online database address and public key below */
-const FRIENDS = { url: "", key: "" };
+const FRIENDS = { url: "https://azdtpswqgqezsruuoysc.supabase.co", key: "sb_publishable_Kdl879FG_hQpGFr8qaZ8kA_G5Bh_JKF" };   // public values; the database only allows the game's own functions
 const friendsOn = () => !!(FRIENDS.url && FRIENDS.key);
 let FB = null, fbErr = "", fbBusy = false;
 async function rpc(fn, args) {
