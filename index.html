@@ -211,7 +211,7 @@ function makeCall(q, pick) {
   g.calls = g.calls.filter(c => !(c.base === base && c.q === q));
   const c = { base, target, q, pick, at: new Date().toISOString() };
   if (q === "setup") { if (!sp) return; c.ticker = sp.ticker; c.trigger = sp.trigger; }
-  g.calls.push(c); gsave(); render();
+  g.calls.push(c); gsave(); render(); pushPick(c).then(() => { if (fbErr && tab === "play") render(); });
 }
 function callCard() {
   resolveCalls();
@@ -276,10 +276,95 @@ function viewPortfolio() {
     <button class="btn danger" id="pfReset">Reset the portfolio</button>
     <p class="note">A game with pretend money. Buys and sells fill at the latest closing price, which a real order could not get, and there are no costs or dividends. Saved on this device only.</p>`;
 }
+/* friends leaderboard: needs the online database address and public key below */
+const FRIENDS = { url: "", key: "" };
+const friendsOn = () => !!(FRIENDS.url && FRIENDS.key);
+let FB = null, fbErr = "", fbBusy = false;
+async function rpc(fn, args) {
+  const h = { apikey: FRIENDS.key, "Content-Type": "application/json" };
+  if (FRIENDS.key.startsWith("eyJ")) h.Authorization = "Bearer " + FRIENDS.key;
+  let r; try { r = await fetch(`${FRIENDS.url}/rest/v1/rpc/${fn}`, { method: "POST", headers: h, body: JSON.stringify(args) }); }
+  catch (e) { throw new Error("The leaderboard could not be reached. Check your connection."); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || "The leaderboard could not be reached.");
+  return j;
+}
+function pushPick(c) {
+  const f = gload().friend; if (!friendsOn() || !f) return Promise.resolve();
+  return rpc("dd_submit_pick", { p_player: f.player, p_token: f.token, p_target: c.target, p_base: c.base, p_q: c.q, p_pick: c.pick, p_ticker: c.ticker || null, p_trigger: c.trigger ?? null })
+    .then(() => { FB = null; fbErr = ""; }).catch(e => { fbErr = e.message; });
+}
+async function loadBoard() {
+  const f = gload().friend; if (!f || fbBusy) return; fbBusy = true;
+  try { FB = await rpc("dd_board", { p_player: f.player, p_token: f.token }); fbErr = ""; }
+  catch (e) { fbErr = e.message; FB = FB || { players: [], picks: [], failed: true }; }
+  fbBusy = false; if (tab === "play" && pseg === "friends") render();
+}
+function scorePick(p) {
+  if (!p.pick) return null;
+  if (p.q === "spy") { const d = DATA.spy_days || [], i = d.findIndex(x => x[0] === p.target); return i > 0 ? ((p.pick === "up") === (d[i][1] > d[i - 1][1]) ? "win" : "loss") : null; }
+  const r = ((DATA.setup_results || {})[p.base] || {})[p.ticker];
+  return r && r.triggered != null ? ((p.pick === "yes") === r.triggered ? "win" : "loss") : null;
+}
+function boardRows() {
+  const m = new Date(DATA.next_session + "T12:00:00"); m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  const wk = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(m.getDate()).padStart(2, "0")}`;
+  return FB.players.map(pl => {
+    const mine = FB.picks.filter(k => k.player === pl.id).map(k => ({ ...k, r: scorePick(k) })).filter(k => k.r)
+      .sort((a, b) => a.target < b.target ? -1 : a.target > b.target ? 1 : a.q < b.q ? 1 : -1);
+    const wins = mine.filter(k => k.r === "win").length; let streak = 0;
+    for (let i = mine.length - 1; i >= 0 && mine[i].r === "win"; i--) streak++;
+    return { ...pl, wins, n: mine.length, streak, week: mine.filter(k => k.r === "win" && k.target >= wk).length, acc: mine.length ? Math.round(wins / mine.length * 100) : null };
+  }).sort((a, b) => b.wins - a.wins || (b.acc ?? -1) - (a.acc ?? -1) || b.streak - a.streak);
+}
+async function friendJoin(create) {
+  const v = id => (document.querySelector(id)?.value || "").trim();
+  const nick = v("#fNick"); if (nick.length < 2) { fbErr = "Enter a nickname first."; return render(); }
+  try {
+    const r = create ? await rpc("dd_create_group", { p_name: v("#fGroup"), p_nick: nick }) : await rpc("dd_join_group", { p_code: v("#fCode"), p_nick: nick });
+    gload().friend = r; gsave(); fbErr = ""; FB = null;
+    if (callsOpen()) for (const c of gload().calls.filter(c => c.base === DATA.as_of && !c.result)) await pushPick(c);   // carry over today's open picks
+  } catch (e) { fbErr = e.message; }
+  render();
+}
+async function friendLeave() {
+  const f = gload().friend; if (!f || !confirm("Leave this group? Your picks will be removed from its leaderboard.")) return;
+  try { await rpc("dd_leave", { p_player: f.player, p_token: f.token }); } catch (e) {}
+  gload().friend = null; gsave(); FB = null; fbErr = ""; render();
+}
+function friendShare() {
+  const f = gload().friend, text = `Join my Daily Dose market-call group. Open ${location.origin + location.pathname} then go to Play, Friends, and enter the code ${f.code}`;
+  if (navigator.share) navigator.share({ text }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => alert("Invite copied."));
+}
+function viewFriends() {
+  const f = gload().friend, err = fbErr ? `<p class="note" style="color:var(--red)">${esc(fbErr)}</p>` : "";
+  const inp = `width:100%;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:16px;margin-bottom:8px`;
+  if (!f) return `<div class="call"><div class="q">Play the daily call against friends<small>Bragging rights only. No money, no prizes.</small></div>
+      <input id="fNick" style="${inp}" maxlength="16" placeholder="Your nickname" autocomplete="off">
+      <input id="fCode" style="${inp};text-transform:uppercase" maxlength="12" placeholder="Group code, like DOSE-7K2QM" autocomplete="off">
+      <button class="btn" id="fJoin">Join a group</button>
+      <p class="hint" style="margin:14px 0 8px">Or start a new group and invite friends with its code.</p>
+      <input id="fGroup" style="${inp}" maxlength="30" placeholder="Group name (optional)" autocomplete="off">
+      <button class="btn ghost" id="fCreate">Start a new group</button>${err}</div>
+    <p class="note">Your nickname and your picks are stored online so your group can see them. Nothing else from this phone is sent. Picks stay hidden from the group until the market opens.</p>`;
+  if (!FB) { loadBoard(); return `<div class="empty">Loading the leaderboard…</div>`; }
+  const rows = boardRows(), open = callsOpen(), t = DATA.next_session, lbl = { up: "Up", down: "Down", yes: "Yes", no: "No" };
+  const today = pl => ["spy", "setup"].map(q => { const k = FB.picks.find(x => x.player === pl.id && x.target === t && x.q === q); return !k ? "–" : k.pick ? lbl[k.pick] : "✓"; }).join(" · ");
+  return `<div class="call" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="q" style="margin:0">${esc(f.name || FB.group?.name || "Your group")}<small>Code <b class="num">${esc(f.code)}</b> · you are ${esc(f.nick)}</small></div></div>
+      <button class="sell" id="fShare">Invite</button></div>${err}
+    <h2>Leaderboard</h2><div class="panel">${rows.map((r, i) => `<div class="row"><div><b>${i + 1}. ${esc(r.nick)}${r.id === f.player ? " (you)" : ""}</b>
+      <div class="k num">${r.n ? r.acc + "% of " + r.n + " · streak " + r.streak + " · " + r.week + " this week" : "no scored calls yet"}</div></div>
+      <span class="v num">${r.wins} pt${r.wins === 1 ? "" : "s"}</span></div>`).join("") || `<div class="empty">No players yet.</div>`}</div>
+    <h2>Calls for ${dayName(t)}</h2><div class="panel">${rows.map(r => `<div class="row"><span>${esc(r.nick)}</span><span class="v">${today(r)}</span></div>`).join("")}</div>
+    <p class="hint">${open ? "S&amp;P 500 call, then the setup call. A tick means that player has picked; picks are revealed at the 9:30 AM Eastern open." : "Picks are locked and shown. Points are added after the evening refresh."}</p>
+    <button class="btn ghost" id="fRefresh">Refresh</button><button class="btn danger" id="fLeave">Leave this group</button>
+    <p class="note">One point for each correct call. Bragging rights only. Not a recommendation to buy or sell any asset.</p>`;
+}
 let pseg = "call";
 function viewPlay() {
-  return `<div class="seg" role="tablist"><button role="tab" data-pseg="call" aria-selected="${pseg === "call"}">Daily call</button><button role="tab" data-pseg="pf" aria-selected="${pseg === "pf"}">Paper portfolio</button></div>
-    ${pseg === "call" ? callCard() + `<h2>Your calls</h2>` + callHistory() + `<p class="note">For fun. Your calls are saved on this device only. Not a recommendation to buy or sell any asset.</p>` : viewPortfolio()}`;
+  if (pseg === "friends" && !friendsOn()) pseg = "call";
+  return `<div class="seg" role="tablist"><button role="tab" data-pseg="call" aria-selected="${pseg === "call"}">Daily call</button><button role="tab" data-pseg="pf" aria-selected="${pseg === "pf"}">Paper portfolio</button>${friendsOn() ? `<button role="tab" data-pseg="friends" aria-selected="${pseg === "friends"}">Friends</button>` : ""}</div>
+    ${pseg === "call" ? callCard() + `<h2>Your calls</h2>` + callHistory() + `<p class="note">For fun. ${gload().friend ? "Your calls are shared with your group." : "Your calls are saved on this device only."} Not a recommendation to buy or sell any asset.</p>` : pseg === "pf" ? viewPortfolio() : viewFriends()}`;
 }
 let mseg = "market";
 function viewMarketTab() {
@@ -513,6 +598,11 @@ document.addEventListener("click", e => {
   else if (e.target.closest("[data-call]")) { const b = e.target.closest("[data-call]"); makeCall(b.dataset.call, b.dataset.pick); }
   else if (e.target.closest("[data-pseg]")) { pseg = e.target.closest("[data-pseg]").dataset.pseg; render(); }
   else if (e.target.closest("[data-mseg]")) { mseg = e.target.closest("[data-mseg]").dataset.mseg; render(); }
+  else if (e.target.closest("#fJoin")) friendJoin(false);
+  else if (e.target.closest("#fCreate")) friendJoin(true);
+  else if (e.target.closest("#fLeave")) friendLeave();
+  else if (e.target.closest("#fShare")) friendShare();
+  else if (e.target.closest("#fRefresh")) { FB = null; render(); }
   else if (e.target.closest("#pfStart")) { pfStart(); render(); }
   else if (e.target.closest("#pfReset")) { if (confirm("Reset the paper portfolio? Your positions and closed trades will be erased.")) { gload().pf = null; gsave(); render(); } }
   else if (e.target.closest("[data-sell]")) { pfSell(e.target.closest("[data-sell]").dataset.sell); render(); }
