@@ -103,6 +103,22 @@ nav button{min-width:0}
 .mini{display:block;text-decoration:none;color:inherit;padding:11px 14px;border-top:1px solid var(--line)} .mini:first-child{border-top:0}
 .mini .t{font-size:14.5px;font-weight:600;line-height:1.3} .mini .m{color:var(--dim);font-size:12px;margin-top:3px}
 nav button{font-size:10.5px}
+.call{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.call .q{font-weight:600;font-size:15.5px;margin-bottom:9px}
+.call .q small{display:block;color:var(--dim);font-weight:400;font-size:12.5px;margin-top:2px}
+.pick{display:flex;gap:8px;margin-bottom:12px} .pick:last-child{margin-bottom:0}
+.pick button{flex:1;padding:11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-weight:700;font-size:15px}
+.pick button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#06210f}
+.pick button[aria-pressed=true].dn{background:var(--red);border-color:var(--red);color:#2b0606}
+.pick button:disabled{opacity:.55}
+.streak{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+.streak div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.streak b{display:block;font-size:22px} .streak span{color:var(--dim);font-size:11.5px}
+.res{font-weight:700} .res.win{color:var(--green)} .res.loss{color:var(--red)} .res.wait{color:var(--dim);font-weight:500}
+.btn{display:block;width:100%;padding:13px;border-radius:13px;background:var(--green);color:#06210f;font-weight:700;font-size:15.5px;text-align:center;margin:12px 0 4px}
+.btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)} .btn.danger{background:none;color:var(--red);border:1px solid rgba(255,107,107,.4);font-weight:600}
+.btn:disabled{opacity:.5}
+.sell{padding:6px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card2);font-size:13px;font-weight:600}
 /* detail sheet */
 #sheet{position:fixed;inset:0;z-index:20;background:var(--bg);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);
   overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-t) + 10px) 16px calc(var(--safe-b) + 30px)}
@@ -129,9 +145,10 @@ nav button{font-size:10.5px}
   <button data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Today</button>
   <button data-tab="signals"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/></svg>Signals</button>
   <button data-tab="lottery"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Lottery</button>
+  <button data-tab="play"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Play</button>
   <button data-tab="market"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Market</button>
   <button data-tab="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/></svg>News</button>
-  <button data-tab="rules"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Rules</button>
+
 </nav>
 <div id="sheet" aria-hidden="true"></div>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT" hidden><div class="box">
@@ -156,6 +173,119 @@ const SEGS = [
   ["confirmed", "Confirmed", "Touched the day before and traded above that bar's high on the latest session."],
   ["watch", "Watch", "Rising 200 SMA and within 1.5% of a first-buy level. No setup yet."],
 ];
+/* ---------- games: saved on this device only ---------- */
+const GK = "dd_game_v1", UNIT = 10000, START_CASH = 100000;
+let G = null;
+function gload() { if (G) return G; try { G = JSON.parse(localStorage.getItem(GK)); } catch (e) {} G = G || {}; G.calls = G.calls || []; G.pf = G.pf || null; return G; }
+function gsave() { try { localStorage.setItem(GK, JSON.stringify(G)); } catch (e) {} }
+function nyNow() { const o = {}; new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })
+  .formatToParts(new Date()).forEach(x => o[x.type] = x.value); return `${o.year}-${o.month}-${o.day} ${o.hour === "24" ? "00" : o.hour}:${o.minute}`; }
+const callsOpen = () => !!DATA.next_session && nyNow() < DATA.next_session + " 09:30";
+const dayName = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+function setupPick() { return DATA.stocks.filter(s => s.kind === "first" && s.trigger != null).sort((a, b) => (b.catalyst?.score ?? -9) - (a.catalyst?.score ?? -9) || b.vs200 - a.vs200)[0]; }
+function resolveCalls() {            // score any call whose session has now happened
+  const g = gload(); let changed = false; const days = DATA.spy_days || [];
+  for (const c of g.calls) {
+    if (c.result) continue;
+    if (c.q === "spy") {
+      const i = days.findIndex(d => d[0] === c.target);
+      if (i > 0) { const up = days[i][1] > days[i - 1][1]; c.move = +((days[i][1] / days[i - 1][1] - 1) * 100).toFixed(2); c.result = (c.pick === "up") === up ? "win" : "loss"; changed = true; }
+    } else {
+      const r = ((DATA.setup_results || {})[c.base] || {})[c.ticker];
+      if (r && r.triggered != null) { c.result = (c.pick === "yes") === r.triggered ? "win" : "loss"; c.triggered = r.triggered; changed = true; }
+    }
+  }
+  if (changed) gsave();
+}
+function callStats() {
+  const done = gload().calls.filter(c => c.result).sort((a, b) => a.target < b.target ? -1 : a.target > b.target ? 1 : a.q < b.q ? 1 : -1);
+  let cur = 0, best = 0, run = 0;
+  for (const c of done) { run = c.result === "win" ? run + 1 : 0; best = Math.max(best, run); }
+  for (let i = done.length - 1; i >= 0 && done[i].result === "win"; i--) cur++;
+  const wins = done.filter(c => c.result === "win").length;
+  return { cur, best, n: done.length, acc: done.length ? Math.round(wins / done.length * 100) : null };
+}
+function makeCall(q, pick) {
+  if (!callsOpen()) return;
+  const g = gload(), base = DATA.as_of, target = DATA.next_session, sp = setupPick();
+  g.calls = g.calls.filter(c => !(c.base === base && c.q === q));
+  const c = { base, target, q, pick, at: new Date().toISOString() };
+  if (q === "setup") { if (!sp) return; c.ticker = sp.ticker; c.trigger = sp.trigger; }
+  g.calls.push(c); gsave(); render();
+}
+function callCard() {
+  resolveCalls();
+  const g = gload(), open = callsOpen(), sp = setupPick();
+  const mine = q => g.calls.find(c => c.base === DATA.as_of && c.q === q);
+  const a = mine("spy"), b = mine("setup");
+  const btn = (q, val, label, cur, cls) => `<button data-call="${q}" data-pick="${val}" aria-pressed="${!!cur && cur.pick === val}" class="${cls || ""}" ${open ? "" : "disabled"}>${label}</button>`;
+  const st = callStats();
+  return `<div class="streak"><div><b class="num">${st.cur}</b><span>current streak</span></div><div><b class="num">${st.best}</b><span>best streak</span></div>
+      <div><b class="num">${st.acc == null ? "–" : st.acc + "%"}</b><span>${st.n} call${st.n === 1 ? "" : "s"} scored</span></div></div>
+    <div class="call"><div class="q">Will the S&amp;P 500 close up or down on ${dayName(DATA.next_session)}?<small>Scored on SPY's close against the prior close.</small></div>
+      <div class="pick">${btn("spy", "up", "Up", a)}${btn("spy", "down", "Down", a, "dn")}</div>
+      ${sp ? `<div class="q">Will ${esc(sp.ticker)} trade above ${money(sp.trigger)}?<small>${esc(sp.name)}: today's top first-buy setup. Above the trigger means the rule's buy would fire.</small></div>
+      <div class="pick">${btn("setup", "yes", "Yes", b)}${btn("setup", "no", "No", b, "dn")}</div>` : ""}
+      <p class="note" style="margin:10px 0 0">${open ? "You can change your picks until the market opens at 9:30 AM Eastern." : (a || b) ? "Locked. Scored after the next evening refresh." : "Closed for this session. A new call opens after the next evening refresh."}</p></div>`;
+}
+function callHistory() {
+  const list = gload().calls.slice().sort((x, y) => x.target < y.target ? 1 : x.target > y.target ? -1 : 0).slice(0, 40);
+  if (!list.length) return `<div class="empty">No calls yet. Make your first one above.</div>`;
+  return `<div class="panel">${list.map(c => `<div class="row"><div><b>${c.q === "spy" ? "S&amp;P 500 " + c.pick : esc(c.ticker) + " above " + money(c.trigger) + ": " + c.pick}</b>
+      <div class="k">${dayName(c.target)}${c.q === "spy" && c.move != null ? " · SPY " + pct(c.move) : c.q === "setup" && c.triggered != null ? " · " + (c.triggered ? "triggered" : "did not trigger") : ""}</div></div>
+      <span class="res ${c.result || "wait"}">${c.result === "win" ? "Correct" : c.result === "loss" ? "Wrong" : "Waiting"}</span></div>`).join("")}</div>`;
+}
+/* paper portfolio */
+const spyNow = () => { const d = DATA.spy_days || []; return d.length ? d[d.length - 1][1] : null; };
+function pfStats() {
+  const pf = gload().pf; if (!pf) return null;
+  let held = 0; const rows = pf.pos.map(p => { const px = (DATA.prices || {})[p.t] ?? p.px; const val = p.sh * px; held += val; return { ...p, now: px, val, pl: val - p.cost, plp: (val / p.cost - 1) * 100 }; });
+  const total = pf.cash + held, ret = (total / START_CASH - 1) * 100, spy = pf.spy0 && spyNow() ? (spyNow() / pf.spy0 - 1) * 100 : null;
+  const wins = pf.closed.filter(c => c.pl > 0).length;
+  return { pf, rows, total, ret, spy, held, wins };
+}
+function pfStart() { const g = gload(); g.pf = { cash: START_CASH, start: DATA.as_of, spy0: spyNow(), pos: [], closed: [] }; gsave(); }
+function pfBuy(t, name) {
+  const g = gload(); if (!g.pf) pfStart(); const pf = g.pf, px = (DATA.prices || {})[t];
+  if (!px || pf.cash < UNIT) return;
+  const sh = UNIT / px, p = pf.pos.find(x => x.t === t);
+  if (p) { p.sh += sh; p.cost += UNIT; p.buys = (p.buys || 1) + 1; } else pf.pos.push({ t, name, sh, cost: UNIT, px, date: DATA.as_of, buys: 1 });
+  pf.cash -= UNIT; gsave();
+}
+function pfSell(t) {
+  const pf = gload().pf, i = pf.pos.findIndex(x => x.t === t); if (i < 0) return;
+  const p = pf.pos[i], px = (DATA.prices || {})[t] ?? p.px, val = p.sh * px;
+  pf.cash += val; pf.closed.unshift({ t, pl: val - p.cost, plp: (val / p.cost - 1) * 100, date: DATA.as_of }); pf.pos.splice(i, 1); gsave();
+}
+function viewPortfolio() {
+  const st = pfStats(), col = v => v > 0 ? "var(--green)" : v < 0 ? "var(--red)" : "inherit", usd = v => "$" + Math.round(v).toLocaleString("en-US");
+  if (!st) return `<div class="call"><div class="q">Paper portfolio<small>Pretend money only. Nothing here is a real trade.</small></div>
+      <p class="hint" style="margin:0">Start with a pretend ${usd(START_CASH)}. Open any stock in Signals and tap "Add to paper portfolio" to put ${usd(UNIT)} into it at the latest closing price. Your result is tracked against simply holding the S&amp;P 500.</p>
+      <button class="btn" id="pfStart">Start with ${usd(START_CASH)}</button></div>`;
+  return `<div class="streak"><div><b class="num">${usd(st.total)}</b><span>portfolio value</span></div>
+      <div><b class="num" style="color:${col(st.ret)}">${pct(st.ret)}</b><span>your result</span></div>
+      <div><b class="num" style="color:${col(st.spy)}">${st.spy == null ? "–" : pct(st.spy)}</b><span>S&amp;P 500, same period</span></div></div>
+    <p class="hint">Started ${dayName(st.pf.start)} with ${usd(START_CASH)}. Cash ${usd(st.pf.cash)}. Each buy is ${usd(UNIT)} at the latest close.</p>
+    <h2>Positions</h2>${st.rows.length ? `<div class="panel">${st.rows.map(r => `<div class="row"><div><b>${esc(r.t)}</b> <span class="k">${r.buys > 1 ? r.buys + " buys" : ""}</span>
+        <div class="k num">${usd(r.val)} · <span style="color:${col(r.pl)}">${pct(r.plp)}</span> · since ${dayName(r.date)}</div></div>
+        <button class="sell" data-sell="${esc(r.t)}">Sell</button></div>`).join("")}</div>`
+      : `<div class="empty" style="padding:22px">No positions yet. Open a stock in Signals and tap "Add to paper portfolio".</div>`}
+    ${st.pf.closed.length ? `<h2>Closed trades · ${st.wins} of ${st.pf.closed.length} profitable</h2><div class="panel">${st.pf.closed.slice(0, 20).map(c => `<div class="row"><div><b>${esc(c.t)}</b><div class="k">sold ${dayName(c.date)}</div></div>
+        <span class="v num" style="color:${col(c.pl)}">${pct(c.plp)}</span></div>`).join("")}</div>` : ""}
+    <button class="btn ghost" data-go="signals" data-goseg="first">Find a setup</button>
+    <button class="btn danger" id="pfReset">Reset the portfolio</button>
+    <p class="note">A game with pretend money. Buys and sells fill at the latest closing price, which a real order could not get, and there are no costs or dividends. Saved on this device only.</p>`;
+}
+let pseg = "call";
+function viewPlay() {
+  return `<div class="seg" role="tablist"><button role="tab" data-pseg="call" aria-selected="${pseg === "call"}">Daily call</button><button role="tab" data-pseg="pf" aria-selected="${pseg === "pf"}">Paper portfolio</button></div>
+    ${pseg === "call" ? callCard() + `<h2>Your calls</h2>` + callHistory() + `<p class="note">For fun. Your calls are saved on this device only. Not a recommendation to buy or sell any asset.</p>` : viewPortfolio()}`;
+}
+let mseg = "market";
+function viewMarketTab() {
+  return `<div class="seg" role="tablist"><button role="tab" data-mseg="market" aria-selected="${mseg === "market"}">Market</button><button role="tab" data-mseg="rules" aria-selected="${mseg === "rules"}">Rules &amp; performance</button></div>
+    ${mseg === "market" ? viewMarket() : viewRules()}`;
+}
 function viewToday() {
   const col = v => v > 0 ? "var(--green)" : v < 0 ? "var(--red)" : "inherit";
   const n = k => DATA.stocks.filter(s => inSeg(s, k)).length;
@@ -170,6 +300,7 @@ function viewToday() {
   const lot = k => LOT ? LOT.picks.filter(p => p.kind === k).length : 0;
   return `${idx ? `<div class="idx">${idx}</div>` : ""}
     <div style="margin-top:12px">${thrustBanner()}</div>
+    <h2>Daily call</h2>${callCard()}
     <h2>Your rules</h2><div class="panel">
       ${row("First-buy setups", n("first"), "signals", "first")}
       ${row("Add setups", n("add"), "signals", "add")}
@@ -349,6 +480,9 @@ function openSheet(t) {
     <div class="dh"><div><div class="tk">${esc(s.ticker)}</div><div class="nm" style="max-width:60vw">${esc(s.name)} · ${esc(s.sector)}</div></div><div class="px num">${money(s.close)}</div></div>
     <div class="action ${s.kind === "watch" ? "watch" : ""}"><div class="t">${act[0]}</div><div class="d">${act[1]}</div></div>
     ${chart(s)}
+    ${(() => { const pf = gload().pf, held = pf && pf.pos.find(x => x.t === s.ticker), cash = pf ? pf.cash : START_CASH;
+      return `<button class="btn ghost" data-pfbuy="${esc(s.ticker)}" data-name="${esc(s.name)}" ${cash < UNIT ? "disabled" : ""}>${cash < UNIT ? "Paper portfolio is out of cash" : "Add $10,000 to paper portfolio"}</button>
+        <p class="note" style="margin:0 4px 6px">${held ? "In your paper portfolio: " + (held.buys || 1) + " buy" + ((held.buys || 1) > 1 ? "s" : "") + ". " : ""}Pretend money, filled at the latest close of ${money(s.close)}.</p>`; })()}
     <h2>Trend</h2><div class="panel">
       <div class="row"><span class="k">vs 20 SMA</span><span class="v num">${pct(s.vs20)}</span></div>
       <div class="row"><span class="k">vs 50 SMA</span><span class="v num">${pct(s.vs50)}</span></div>
@@ -362,11 +496,11 @@ function closeSheet() { $("#sheet").classList.remove("open"); $("#sheet").setAtt
 
 function render() {
   if (!DATA) return;
-  $("#title").textContent = { today: "Today", signals: "Signals", lottery: "Lottery picks", market: "Market", news: "News", rules: "Rules" }[tab];
+  $("#title").textContent = { today: "Today", signals: "Signals", lottery: "Lottery picks", play: "Play", market: "Market", news: "News" }[tab];
   const d = new Date(DATA.as_of + "T12:00:00");
   $("#sub").textContent = "Close of " + d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   if (tab === "news") $("#sub").textContent = NEWS ? "Updated " + ago(NEWS.generated) : "Headlines and videos";
-  $("#main").innerHTML = { today: viewToday, signals: viewSignals, lottery: viewLottery, market: viewMarket, news: viewNews, rules: viewRules }[tab]();
+  $("#main").innerHTML = { today: viewToday, signals: viewSignals, lottery: viewLottery, play: viewPlay, market: viewMarketTab, news: viewNews }[tab]();
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
 }
 document.addEventListener("click", e => {
@@ -376,6 +510,13 @@ document.addEventListener("click", e => {
     if (tab === "signals" && g.dataset.goseg) seg = g.dataset.goseg; if (tab === "lottery" && g.dataset.goseg) lseg = g.dataset.goseg;
     render(); window.scrollTo(0, 0); }
   else if (sg) { seg = sg.dataset.seg; render(); }
+  else if (e.target.closest("[data-call]")) { const b = e.target.closest("[data-call]"); makeCall(b.dataset.call, b.dataset.pick); }
+  else if (e.target.closest("[data-pseg]")) { pseg = e.target.closest("[data-pseg]").dataset.pseg; render(); }
+  else if (e.target.closest("[data-mseg]")) { mseg = e.target.closest("[data-mseg]").dataset.mseg; render(); }
+  else if (e.target.closest("#pfStart")) { pfStart(); render(); }
+  else if (e.target.closest("#pfReset")) { if (confirm("Reset the paper portfolio? Your positions and closed trades will be erased.")) { gload().pf = null; gsave(); render(); } }
+  else if (e.target.closest("[data-sell]")) { pfSell(e.target.closest("[data-sell]").dataset.sell); render(); }
+  else if (e.target.closest("[data-pfbuy]")) { const b = e.target.closest("[data-pfbuy]"); pfBuy(b.dataset.pfbuy, b.dataset.name); openSheet(b.dataset.pfbuy); render(); }
   else if (e.target.closest("[data-lseg]")) { lseg = e.target.closest("[data-lseg]").dataset.lseg; render(); }
   else if (e.target.closest("[data-nseg]")) { nseg = e.target.closest("[data-nseg]").dataset.nseg; render(); }
   else if (cd && cd.dataset.t) openSheet(cd.dataset.t);
