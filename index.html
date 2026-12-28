@@ -380,6 +380,22 @@ function viewMarketTab() {
   return `<div class="seg" role="tablist"><button role="tab" data-mseg="market" aria-selected="${mseg === "market"}">Market</button><button role="tab" data-mseg="rules" aria-selected="${mseg === "rules"}">Rules &amp; performance</button></div>
     ${mseg === "market" ? viewMarket() : viewRules()}`;
 }
+function pulseCard() {
+  const p = PULSE; if (!p || !p.videos) return "";
+  const k = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n);
+  const hrs = Math.round((Date.now() - new Date(p.updated)) / 36e5), age = hrs < 1 ? "under an hour ago" : hrs === 1 ? "1 hour ago" : hrs < 48 ? hrs + " hours ago" : Math.round(hrs / 24) + " days ago";
+  const link = (v, inner) => `<a href="${esc(v.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${inner}</a>`;
+  return `<h2>What YouTube is saying</h2>
+    <p class="hint" style="margin-top:-4px">${p.videos} videos from ${p.active} of ${p.scanned} market channels in the last ${p.window_hours} hours. Checked ${age}.</p>
+    ${p.topics.length ? `<div class="panel">${p.topics.map(t => link(t.example, `<div class="row"><div style="min-width:0"><b>${esc([t.term, ...t.also].join(" · "))}</b>
+      <div class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.example.channel)}: ${esc(t.example.title)}</div></div>
+      <span class="v num" style="white-space:nowrap;margin-left:10px">${t.channels} of ${p.active}</span></div>`)).join("")}</div>
+    <p class="hint">Topics named in the titles of the most channels. The number is how many channels covered it; tap a row for its most-watched video.</p>` : `<p class="hint">No topic is shared by three or more channels right now.</p>`}
+    <div class="panel">${p.channels.slice(0, 5).map((c, i) => link(c.top, `<div class="row"><div style="min-width:0"><b>${i + 1}. ${esc(c.name)}</b>
+      <div class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.top.title)}</div></div>
+      <span class="v num" style="white-space:nowrap;margin-left:10px">${k(c.views)} views</span></div>`)).join("")}</div>
+    <p class="note">Most-viewed channels by videos posted in this window. Counted from video titles and view counts, not a summary of what was said.</p>`;
+}
 function viewToday() {
   const col = v => v > 0 ? "var(--green)" : v < 0 ? "var(--red)" : "inherit";
   const n = k => DATA.stocks.filter(s => inSeg(s, k)).length;
@@ -408,6 +424,7 @@ function viewToday() {
       ${row("Small-cap big movers", lot("mover"), "lottery", "mover")}
       ${row("Bounces", lot("bounce"), "lottery", "bounce")}
       ${row("Penny movers", lot("penny"), "lottery", "penny")}</div>` : ""}
+    ${pulseCard()}
     ${arts.length ? `<h2>Headlines</h2><div class="panel">${arts.map(mini).join("")}</div>` : ""}
     ${vids.length ? `<h2>Latest videos</h2><div class="panel">${vids.map(mini).join("")}</div>` : ""}
     <p class="note">Information only. Not a recommendation to buy or sell any asset. Prices are end of day as of ${esc(DATA.as_of)}${NEWS ? "; news updated " + ago(NEWS.generated) : ""}.</p>`;
@@ -444,7 +461,7 @@ function viewLottery() {
       : `<div class="empty">No ${lseg === "mover" ? "big movers" : lseg === "penny" ? "penny movers" : "bounces"} in the last ${LOT.lookback} sessions.</div>`}
     <p class="note">Information only. Not a recommendation to buy or sell any asset. Small-cap stocks are volatile and can lose most of their value quickly. Past odds come from stocks that are still in the index today, which makes them look better than reality.</p>`;
 }
-let DATA = null, NEWS = null, tab = "today", seg = "first", nseg = "all";
+let PULSE = null, DATA = null, NEWS = null, tab = "today", seg = "first", nseg = "all";
 const ago = iso => { const m = Math.max(0, (Date.now() - new Date(iso)) / 6e4);
   return m < 60 ? Math.round(m) + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
 const okUrl = u => /^https:\/\//.test(u || "") ? u : "#";
@@ -635,6 +652,7 @@ document.querySelector("#reload").addEventListener("click", e => {
 fetch("data/signals.json", { cache: "no-cache" }).then(r => r.json()).then(j => { DATA = j; render(); })
   .catch(() => { $("#sub").textContent = "Could not load signals"; $("#main").innerHTML = `<div class="empty">No data. Run export_app_data.py.</div>`; });
 fetch("data/lottery.json", { cache: "no-cache" }).then(r => r.json()).then(j => { LOT = j; render(); }).catch(() => {});
+fetch("data/pulse.json", { cache: "no-cache" }).then(r => r.json()).then(j => { PULSE = j; render(); }).catch(() => {});
 fetch("data/news.json", { cache: "no-cache" }).then(r => r.json()).then(j => { NEWS = j; render(); }).catch(() => {});
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
