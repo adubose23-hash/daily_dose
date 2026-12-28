@@ -27,6 +27,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 header{position:sticky;top:0;z-index:5;padding:calc(var(--safe-t) + 14px) 18px 10px;
   background:linear-gradient(var(--bg) 78%,transparent)}
 header h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.4px}
+#reload{position:absolute;right:16px;top:calc(var(--safe-t) + 14px);width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--text)}
+#reload svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#reload.busy svg{animation:spin .8s linear infinite} @keyframes spin{to{transform:rotate(360deg)}}
 header .sub{color:var(--dim);font-size:13px;margin-top:2px}
 main{padding:0 14px calc(var(--safe-b) + 92px)}
 .seg{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
@@ -139,7 +142,7 @@ nav button{font-size:10.5px}
 </style>
 </head>
 <body>
-<header><h1 id="title">Signals</h1><div class="sub" id="sub">Loading…</div></header>
+<header><button id="reload" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button><h1 id="title">Signals</h1><div class="sub" id="sub">Loading…</div></header>
 <main id="main"></main>
 <nav>
   <button data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Today</button>
@@ -621,6 +624,14 @@ document.addEventListener("click", e => {
 let seen = false; try { seen = localStorage.getItem("ack1") === "1"; } catch (e) {}
 if (!seen) $("#gate").hidden = false;
 $("#gateOk").addEventListener("click", () => { $("#gate").hidden = true; try { localStorage.setItem("ack1", "1"); } catch (e) {} });
+// refresh button: reload the whole app (newest version and data) and come back to the same screen
+try { const k = JSON.parse(sessionStorage.getItem("dd_view") || "null"); sessionStorage.removeItem("dd_view");
+  if (k) { tab = k.tab || tab; pseg = k.pseg || pseg; mseg = k.mseg || mseg; } } catch (e) {}
+document.querySelector("#reload").addEventListener("click", e => {
+  e.currentTarget.classList.add("busy");
+  try { sessionStorage.setItem("dd_view", JSON.stringify({ tab, pseg, mseg })); } catch (x) {}
+  setTimeout(() => location.reload(), 150);
+});
 fetch("data/signals.json", { cache: "no-cache" }).then(r => r.json()).then(j => { DATA = j; render(); })
   .catch(() => { $("#sub").textContent = "Could not load signals"; $("#main").innerHTML = `<div class="empty">No data. Run export_app_data.py.</div>`; });
 fetch("data/lottery.json", { cache: "no-cache" }).then(r => r.json()).then(j => { LOT = j; render(); }).catch(() => {});
